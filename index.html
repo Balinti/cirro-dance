@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cirro Dance - Free HTML5 Game</title>
+  <meta name="description" content="Play Cirro Dance - Bounce orbiting cloud rings that oscillate in size to match rhythmic beats perfectly.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a1a">
+  <link rel="canonical" href="https://balinti.github.io/cirro-dance/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cirro Dance - Free HTML5 Game">
+  <meta property="og:description" content="Play Cirro Dance - Bounce orbiting cloud rings that oscillate in size to match rhythmic beats perfectly.">
+  <meta property="og:url" content="https://balinti.github.io/cirro-dance/">
+  <meta property="og:image" content="https://balinti.github.io/cirro-dance/preview.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Cirro Dance - Free HTML5 Game">
+  <meta name="twitter:description" content="Play Cirro Dance - Bounce orbiting cloud rings that oscillate in size to match rhythmic beats perfectly.">
+  <meta name="twitter:image" content="https://balinti.github.io/cirro-dance/preview.png">
+
+  <!-- AdSense -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4099346100621490" crossorigin="anonymous"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: #05050f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      touch-action: manipulation;
+    }
+
+    #frame {
+      position: relative;
+      width: min(420px, 100vw);
+      height: min(750px, 100vh);
+      overflow: hidden;
+      background: #08081a;
+      border-radius: clamp(0px, 2vw, 16px);
+      box-shadow: 0 0 60px rgba(120,80,255,0.25);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    #ui {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      pointer-events: none;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 2;
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .score-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(200,190,255,0.55);
+    }
+
+    .score-val {
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+      text-shadow: 0 0 12px rgba(160,120,255,0.8);
+      transition: transform 0.1s;
+    }
+
+    .score-val.pop {
+      transform: scale(1.3);
+    }
+
+    #grade-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 3;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.08s;
+    }
+
+    #combo-display {
+      position: absolute;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 3;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: rgba(255,220,120,0.9);
+      opacity: 0;
+      transition: opacity 0.2s;
+      text-shadow: 0 0 10px rgba(255,200,60,0.7);
+    }
+
+    #how-to-play {
+      width: min(420px, 100vw);
+      max-width: 420px;
+      padding: 10px 16px 8px;
+      color: rgba(180,170,220,0.6);
+      font-size: 11px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    #how-to-play summary {
+      cursor: pointer;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: rgba(180,160,255,0.5);
+      list-style: none;
+      user-select: none;
+    }
+
+    #how-to-play summary::-webkit-details-marker { display: none; }
+    #how-to-play summary::before { content: '▸ '; }
+    details[open] summary::before { content: '▾ '; }
+
+    #how-to-play p { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="c"></canvas>
+    <div id="ui">
+      <div class="score-block">
+        <span class="score-label">Score</span>
+        <span class="score-val" id="score-el">0</span>
+      </div>
+      <div class="score-block" style="text-align:right">
+        <span class="score-label">Best</span>
+        <span class="score-val" id="best-el">0</span>
+      </div>
+    </div>
+    <div id="grade-display"></div>
+    <div id="combo-display"></div>
+  </div>
+
+  <details id="how-to-play">
+    <summary>How to Play Cirro Dance</summary>
+    <p>Your cloud spark auto-orbits the center between two rings. Tap or press Space/Enter to switch between the inner and outer lane. Beat Gates appear on one of the two rings — be on the correct lane when your spark passes through the gate to score. Miss a gate and it's game over. Chain hits for combos and rising visual intensity. How long can you dance through the cirrus?</p>
+  </details>
+
+  <script>
+  (function() {
+    'use strict';
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const frame = document.getElementById('frame');
+    const scoreEl = document.getElementById('score-el');
+    const bestEl = document.getElementById('best-el');
+    const gradeEl = document.getElementById('grade-display');
+    const comboEl = document.getElementById('combo-display');
+
+    const LS_KEY = 'cirroDanceBest';
+
+    // ── Sizing ────────────────────────────────────────────────────────────
+    let W, H, CX, CY, INNER_R, OUTER_R;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+
+    function resize() {
+      const rect = frame.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      canvas.width  = W * DPR;
+      canvas.height = H * DPR;
+      canvas.style.width  = W + 'px';
+      canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      CX = W / 2; CY = H / 2;
+      const base = Math.min(W, H);
+      INNER_R = base * 0.24;
+      OUTER_R = base * 0.38;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ── State ─────────────────────────────────────────────────────────────
+    let state = 'start'; // 'start' | 'playing' | 'gameover'
+    let score, best, combo, multiplier;
+    let playerTheta, prevTheta, playerLane; // lane: 0=inner, 1=outer
+    let orbitSpeed; // radians/sec
+    let gates = [];
+    let particles = [];
+    let hue = 200;
+    let shakeTime = 0, shakeAmt = 0;
+    let deathTime = 0;
+    let lastTime = 0;
+    let missReason = '';
+    let gradeTimer = 0;
+    let comboTimer = 0;
+    let bgHue = 230;
+    let comboFlash = false;
+
+    const TRAIL = [];
+    const TRAIL_LEN = 22;
+
+    function loadBest() {
+      const v = parseInt(localStorage.getItem(LS_KEY) || '0', 10);
+      return isNaN(v) ? 0 : v;
+    }
+    function saveBest(v) { localStorage.setItem(LS_KEY, '' + v); }
+
+    function resetGame() {
+      score = 0; combo = 0; multiplier = 1;
+      playerTheta = -Math.PI / 2; // start at top
+      prevTheta = playerTheta;
+      playerLane = 1; // start outer
+      orbitSpeed = 1.4; // rad/sec
+      gates = [];
+      particles = [];
+      TRAIL.length = 0;
+      shakeTime = 0; shakeAmt = 0;
+      missReason = '';
+      gradeTimer = 0;
+      comboTimer = 0;
+      scoreEl.textContent = '0';
+      comboEl.style.opacity = '0';
+      gradeEl.style.opacity = '0';
+      // Spawn first few gates ahead
+      spawnInitialGates();
+    }
+
+    // ── Gate logic ────────────────────────────────────────────────────────
+    function difficulty() {
+      // 0..1 ramp over ~80 points
+      return Math.min(score / 80, 1);
+    }
+
+    function gateWindow() {
+      // Angular half-window for hit detection (radians)
+      return lerp(0.38, 0.18, difficulty());
+    }
+
+    function gateSpacing() {
+      // Min angular gap between consecutive gates
+      return lerp(2.4, 1.3, difficulty());
+    }
+
+    function spawnInitialGates() {
+      let ahead = playerTheta + Math.PI * 0.6;
+      for (let i = 0; i < 5; i++) {
+        ahead += gateSpacing() + Math.random() * 0.5;
+        pushGate(ahead);
+      }
+    }
+
+    function pushGate(theta) {
+      const diff = difficulty();
+      // Decide lane: after score 8, use smart patterns
+      let lane;
+      if (score < 4) {
+        lane = Math.random() < 0.5 ? 0 : 1;
+      } else {
+        // Occasionally force same-lane streaks or traps
+        const r = Math.random();
+        const last = gates.length > 0 ? gates[gates.length - 1].lane : -1;
+        if (diff > 0.5 && r < 0.2) {
+          // Same lane as last (streak challenge)
+          lane = last >= 0 ? last : (Math.random() < 0.5 ? 0 : 1);
+        } else {
+          lane = Math.random() < 0.5 ? 0 : 1;
+        }
+      }
+
+      // Double gate at high score
+      const isDouble = score > 25 && diff > 0.4 && Math.random() < 0.12;
+
+      gates.push({
+        theta: normalizeAngle(theta),
+        lane,
+        hit: false,
+        missed: false,
+        flashAlpha: 0,
+        hue: (hue + Math.random() * 60 - 30 + 360) % 360
+      });
+
+      if (isDouble) {
+        gates.push({
+          theta: normalizeAngle(theta + 0.22),
+          lane: 1 - lane,
+          hit: false,
+          missed: false,
+          flashAlpha: 0,
+          hue: (hue + 180) % 360
+        });
+      }
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI)  a -= 2 * Math.PI;
+      while (a < -Math.PI) a += 2 * Math.PI;
+      return a;
+    }
+
+    function angleDiff(a, b) {
+      // Signed diff a→b in range [-PI,PI]
+      let d = b - a;
+      while (d >  Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return d;
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    // ── Input ─────────────────────────────────────────────────────────────
+    function onInput() {
+      if (state === 'start') {
+        state = 'playing';
+        resetGame();
+        return;
+      }
+      if (state === 'gameover') {
+        if (performance.now() - deathTime > 200) {
+          state = 'playing';
+          resetGame();
+        }
+        return;
+      }
+      // Switch lane
+      playerLane = 1 - playerLane;
+      spawnLaneSwitchParticles();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); onInput(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); onInput(); }
+    });
+
+    // ── Particles ─────────────────────────────────────────────────────────
+    function spawnHitParticles(x, y, gHue, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 40 + Math.random() * 90;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1, decay: 0.035 + Math.random() * 0.04,
+          size: 2 + Math.random() * 3,
+          hue: gHue, alpha: 1
+        });
+      }
+    }
+
+    function spawnLaneSwitchParticles() {
+      const r = playerLane === 0 ? INNER_R : OUTER_R;
+      const x = CX + Math.cos(playerTheta) * r;
+      const y = CY + Math.sin(playerTheta) * r;
+      for (let i = 0; i < 8; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * (20 + Math.random() * 40),
+          vy: Math.sin(angle) * (20 + Math.random() * 40),
+          life: 1, decay: 0.06 + Math.random() * 0.05,
+          size: 1.5 + Math.random() * 2,
+          hue: (hue + 120) % 360, alpha: 0.7
+        });
+      }
+    }
+
+    // ── Update ─────────────────────────────────────────────────────────────
+    function update(dt) {
+      if (state !== 'playing') return;
+
+      // Ramp speed
+      orbitSpeed = lerp(1.4, 3.2, difficulty());
+
+      // Advance player
+      prevTheta = playerTheta;
+      playerTheta += orbitSpeed * dt;
+      // Keep in [-PI, PI]
+      if (playerTheta > Math.PI) playerTheta -= 2 * Math.PI;
+
+      // Update trail
+      const playerR = playerLane === 0 ? INNER_R : OUTER_R;
+      TRAIL.unshift({ x: CX + Math.cos(playerTheta) * playerR, y: CY + Math.sin(playerTheta) * playerR, lane: playerLane });
+      if (TRAIL.length > TRAIL_LEN) TRAIL.pop();
+
+      // Check gates
+      for (let i = gates.length - 1; i >= 0; i--) {
+        const g = gates[i];
+        if (g.hit || g.missed) continue;
+
+        const diffToGate = angleDiff(playerTheta, g.theta);
+
+        // Player just passed this gate (crossed from behind to ahead)
+        const prevDiff = angleDiff(prevTheta, g.theta);
+        const crossed = prevDiff >= 0 && diffToGate < 0;
+
+        if (crossed) {
+          const absD = Math.abs(diffToGate);
+          // Was the crossing close enough (using prev position)
+          const absP = Math.abs(prevDiff);
+          const closestDist = Math.min(absD, absP);
+          const window = gateWindow();
+
+          if (closestDist <= window && playerLane === g.lane) {
+            // HIT
+            g.hit = true;
+            g.flashAlpha = 1;
+            score++;
+            combo++;
+            multiplier = combo >= 20 ? 4 : combo >= 10 ? 3 : combo >= 5 ? 2 : 1;
+            if (score > best) { best = score; saveBest(best); bestEl.textContent = best; }
+
+            scoreEl.textContent = score;
+            // pop animation
+            scoreEl.classList.remove('pop');
+            void scoreEl.offsetWidth;
+            scoreEl.classList.add('pop');
+            setTimeout(() => scoreEl.classList.remove('pop'), 150);
+
+            const r = g.lane === 0 ? INNER_R : OUTER_R;
+            const gx = CX + Math.cos(g.theta) * r;
+            const gy = CY + Math.sin(g.theta) * r;
+            const gradeStr = closestDist < window * 0.25 ? 'PERFECT' : closestDist < window * 0.6 ? 'GOOD' : 'OK';
+            showGrade(gradeStr, g.hue);
+            spawnHitParticles(gx, gy, g.hue, gradeStr === 'PERFECT' ? 18 : gradeStr === 'GOOD' ? 12 : 7);
+
+            if (gradeStr === 'PERFECT' && score % 5 === 0) {
+              shakeTime = 0.15; shakeAmt = 3;
+            }
+            if (combo >= 5) showCombo();
+          } else {
+            // MISS
+            g.missed = true;
+            if (playerLane !== g.lane) {
+              missReason = 'Wrong lane';
+            } else if (prevDiff > window) {
+              missReason = 'Too early';
+            } else {
+              missReason = 'Too late';
+            }
+            triggerDeath();
+            return;
+          }
+        } else if (diffToGate < -gateWindow() - 0.3) {
+          // Gate fully passed without being crossed (shouldn't happen often, but safety)
+          if (!g.hit) {
+            g.missed = true;
+            missReason = 'Missed gate';
+            triggerDeath();
+            return;
+          }
+        }
+      }
+
+      // Remove old hit/missed gates
+      while (gates.length > 0 && (gates[0].hit || gates[0].missed) && angleDiff(playerTheta, gates[0].theta) < -1.2) {
+        gates.shift();
+      }
+
+      // Spawn new gates when near the last one
+      const lookahead = Math.PI * 2.5;
+      if (gates.length === 0 || angleDiff(playerTheta, gates[gates.length - 1].theta) < lookahead - Math.PI) {
+        const lastTheta = gates.length > 0 ? gates[gates.length - 1].theta : playerTheta;
+        let next = lastTheta + gateSpacing() + Math.random() * 0.6;
+        pushGate(next);
+      }
+
+      // Drift hue
+      hue = (hue + dt * 18) % 360;
+      bgHue = (bgHue + dt * 8) % 360;
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.life -= p.decay;
+        p.alpha = p.life;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Fade gate flash
+      for (const g of gates) {
+        if (g.flashAlpha > 0) g.flashAlpha = Math.max(0, g.flashAlpha - dt * 3);
+      }
+
+      // Shake decay
+      if (shakeTime > 0) shakeTime -= dt;
+
+      // Grade timer
+      if (gradeTimer > 0) {
+        gradeTimer -= dt;
+        if (gradeTimer <= 0) gradeEl.style.opacity = '0';
+      }
+      if (comboTimer > 0) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) comboEl.style.opacity = '0';
+      }
+    }
+
+    function triggerDeath() {
+      state = 'gameover';
+      deathTime = performance.now();
+      combo = 0; multiplier = 1;
+      shakeTime = 0.45; shakeAmt = 8;
+      // spawn death burst
+      const r = playerLane === 0 ? INNER_R : OUTER_R;
+      const x = CX + Math.cos(playerTheta) * r;
+      const y = CY + Math.sin(playerTheta) * r;
+      spawnHitParticles(x, y, 0, 30);
+    }
+
+    function showGrade(txt, gHue) {
+      const colors = { PERFECT: `hsl(${gHue},100%,72%)`, GOOD: `hsl(${gHue},85%,65%)`, OK: `hsl(${gHue},60%,60%)` };
+      gradeEl.textContent = txt;
+      gradeEl.style.color = colors[txt] || '#fff';
+      gradeEl.style.textShadow = `0 0 14px ${colors[txt] || '#fff'}`;
+      gradeEl.style.opacity = '1';
+      gradeTimer = txt === 'PERFECT' ? 0.65 : 0.45;
+    }
+
+    function showCombo() {
+      comboEl.textContent = `${combo}x COMBO ×${multiplier}`;
+      comboEl.style.opacity = '1';
+      comboTimer = 0.8;
+    }
+
+    // ── Draw ──────────────────────────────────────────────────────────────
+    function drawBg() {
+      // Radial dark bg with subtle hue drift
+      const grad = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.75);
+      grad.addColorStop(0, `hsla(${bgHue},30%,10%,1)`);
+      grad.addColorStop(1, `hsla(${(bgHue+40)%360},25%,4%,1)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function drawRings() {
+      const diff = difficulty();
+      const glow = 0.1 + diff * 0.25;
+
+      [INNER_R, OUTER_R].forEach((r, idx) => {
+        const active = playerLane === idx;
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, 0, Math.PI * 2);
+        ctx.strokeStyle = active
+          ? `hsla(${hue},80%,65%,${0.18 + glow})`
+          : `hsla(${hue},40%,45%,${0.08 + glow * 0.3})`;
+        ctx.lineWidth = active ? 2 : 1;
+        ctx.stroke();
+      });
+    }
+
+    const ARC_HALF = 0.22; // gate arc half-width in radians
+
+    function drawGates() {
+      for (const g of gates) {
+        if (g.missed) continue;
+        const r = g.lane === 0 ? INNER_R : OUTER_R;
+        const a0 = g.theta - ARC_HALF;
+        const a1 = g.theta + ARC_HALF;
+        const alpha = g.hit ? Math.max(0, g.flashAlpha) : 1;
+        if (alpha <= 0) continue;
+
+        // Outer glow layer
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, a0, a1);
+        ctx.strokeStyle = `hsla(${g.hue},100%,75%,${0.18 * alpha})`;
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Mid glow
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, a0, a1);
+        ctx.strokeStyle = `hsla(${g.hue},100%,80%,${0.45 * alpha})`;
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        // Core bright
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, a0, a1);
+        ctx.strokeStyle = `hsla(${g.hue},100%,92%,${0.95 * alpha})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Hit flash
+        if (g.hit && g.flashAlpha > 0) {
+          ctx.beginPath();
+          ctx.arc(CX, CY, r, a0, a1);
+          ctx.strokeStyle = `hsla(${g.hue},100%,99%,${g.flashAlpha})`;
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawTrail() {
+      for (let i = TRAIL.length - 1; i >= 0; i--) {
+        const t = TRAIL[i];
+        const a = (1 - i / TRAIL_LEN) * 0.55;
+        const s = lerp(1, 3.5, 1 - i / TRAIL_LEN);
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, s, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${(hue + 30) % 360},90%,80%,${a})`;
+        ctx.fill();
+      }
+    }
+
+    function drawPlayer() {
+      const r = playerLane === 0 ? INNER_R : OUTER_R;
+      const px = CX + Math.cos(playerTheta) * r;
+      const py = CY + Math.sin(playerTheta) * r;
+
+      // Outer soft glow
+      ctx.beginPath();
+      ctx.arc(px, py, 11, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${hue},100%,70%,0.12)`;
+      ctx.fill();
+
+      // Mid glow
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${hue},100%,75%,0.28)`;
+      ctx.fill();
+
+      // Core spark
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${hue},100%,92%,0.95)`;
+      ctx.fill();
+
+      // Inner bright
+      ctx.beginPath();
+      ctx.arc(px, py, 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      // Small cloud puffs
+      const puffHue = (hue + 15) % 360;
+      [[-4, -3], [4, -3], [0, -5]].forEach(([ox, oy]) => {
+        ctx.beginPath();
+        ctx.arc(px + ox, py + oy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${puffHue},80%,85%,0.35)`;
+        ctx.fill();
+      });
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${p.hue},90%,72%,${p.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    function drawStartScreen() {
+      // Title
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Big title
+      ctx.font = `bold ${Math.floor(W * 0.115)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `hsla(${hue},100%,78%,0.95)`;
+      ctx.fillText('CIRRO', CX, CY - 52);
+      ctx.fillStyle = `hsla(${(hue+50)%360},100%,82%,0.95)`;
+      ctx.fillText('DANCE', CX, CY - 4);
+
+      // Subtitle
+      ctx.font = `${Math.floor(W * 0.04)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `hsla(${hue},60%,70%,0.75)`;
+      ctx.fillText('Switch lanes. Hit the beats.', CX, CY + 38);
+
+      // Tap to start
+      const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 400);
+      ctx.font = `bold ${Math.floor(W * 0.047)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `hsla(${hue},100%,85%,${pulse})`;
+      ctx.fillText('TAP TO START', CX, CY + 88);
+
+      // Controls hint
+      ctx.font = `${Math.floor(W * 0.033)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `rgba(200,190,255,0.4)`;
+      ctx.fillText('Tap / Space / Enter to switch lane', CX, CY + 125);
+    }
+
+    function drawGameOver() {
+      // Semi overlay
+      ctx.fillStyle = 'rgba(5,5,20,0.72)';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = `bold ${Math.floor(W * 0.1)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `hsla(0,90%,65%,0.95)`;
+      ctx.fillText('GAME OVER', CX, CY - 95);
+
+      // Score
+      ctx.font = `bold ${Math.floor(W * 0.16)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = '#fff';
+      ctx.fillText(score, CX, CY - 28);
+
+      ctx.font = `${Math.floor(W * 0.038)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `rgba(220,210,255,0.65)`;
+      ctx.fillText(`Best: ${best}`, CX, CY + 32);
+
+      // Miss reason
+      if (missReason) {
+        ctx.font = `${Math.floor(W * 0.038)}px 'Segoe UI', system-ui, sans-serif`;
+        ctx.fillStyle = `hsla(15,100%,68%,0.85)`;
+        ctx.fillText(`↯ ${missReason}`, CX, CY + 64);
+      }
+
+      // Retry
+      const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 400);
+      ctx.font = `bold ${Math.floor(W * 0.047)}px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillStyle = `hsla(${hue},100%,82%,${pulse})`;
+      ctx.fillText('TAP TO RETRY', CX, CY + 112);
+    }
+
+    // ── Main loop ─────────────────────────────────────────────────────────
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((ts - lastTime) / 1000, 0.05);
+      lastTime = ts;
+
+      hue = (hue + dt * 15) % 360;
+      bgHue = (bgHue + dt * 5) % 360;
+
+      update(dt);
+
+      // Shake transform
+      let sx = 0, sy = 0;
+      if (shakeTime > 0) {
+        sx = (Math.random() * 2 - 1) * shakeAmt;
+        sy = (Math.random() * 2 - 1) * shakeAmt;
+        ctx.save();
+        ctx.translate(sx, sy);
+      }
+
+      drawBg();
+
+      if (state === 'start') {
+        // Animate rings slowly on start screen
+        drawRings();
+        // Draw a preview player orbiting
+        const previewTheta = (ts / 1000) * 0.8;
+        const previewR = OUTER_R;
+        const px = CX + Math.cos(previewTheta) * previewR;
+        const py = CY + Math.sin(previewTheta) * previewR;
+        ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${hue},100%,85%,0.6)`; ctx.fill();
+        drawStartScreen();
+      } else if (state === 'playing') {
+        drawRings();
+        drawGates();
+        drawTrail();
+        drawPlayer();
+        drawParticles();
+      } else { // gameover
+        drawRings();
+        drawGates();
+        drawTrail();
+        drawPlayer();
+        drawParticles();
+        drawGameOver();
+      }
+
+      if (shakeTime > 0) ctx.restore();
+    }
+
+    // Init
+    best = loadBest();
+    bestEl.textContent = best;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+
+  })();
+  </script>
+</body>
+</html>
